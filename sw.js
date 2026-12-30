@@ -1,22 +1,28 @@
+// Verbentrainer 3.26 – Die Startseite und die Lernstände bleiben getrennt.
 const home = self.registration.scope;
 const index = new URL('index.html', home).href;
 const cacheName = 'verben-' + home;
-self.addEventListener('install', e => e.waitUntil(
-  caches.open(cacheName).then(cache => cache.add(new Request(index,{cache:'reload'})))
-));
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.mode !== 'navigate' || ![home,index].includes(req.url)) return;
-  e.respondWith((async () => {
-    try {
-      const response = await fetch(req);
-      if (response.ok && !response.redirected) {
-        const copy = response.clone();
-        await caches.open(cacheName).then(cache => cache.put(index,copy)).catch(()=>{});
-      }
-      return response;
-    } catch (error) {
-      return (await caches.match(index,{cacheName})) || Response.error();
-    }
-  })());
+let pending;
+function refresh() {
+  if (pending) return pending;
+  pending = (async () => {
+    const response = await fetch(index, {cache:'no-cache'});
+    if (!response.ok || response.redirected) throw Error('Startseite fehlt');
+    const body = await response.clone().text();
+    const version = body.match(/name="caren-build" content="(\d+)\.(\d+)"/);
+    if (!version || +version[1]*1000 + +version[2] < 3026 ||
+        !body.trimEnd().endsWith('</html>')) throw Error('Startseite unvollständig');
+    const cache = await caches.open(cacheName);
+    await cache.put(index, response);
+  })().finally(() => { pending = null; });
+  return pending;
+}
+self.addEventListener('install', event => event.waitUntil(refresh().then(()=>self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.mode !== 'navigate' || ![home,index].includes(request.url)) return;
+  const cached = caches.open(cacheName).then(cache=>cache.match(index)).catch(()=>null);
+  event.respondWith(cached.then(page=>page || fetch(request)));
+  event.waitUntil(cached.then(page=>page && refresh()).catch(()=>{}));
 });
