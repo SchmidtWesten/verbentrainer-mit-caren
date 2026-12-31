@@ -1,4 +1,4 @@
-// Verbentrainer 4.01 – Die Startseite und die Lernstände bleiben getrennt.
+// Verbentrainer 4.02 – Die Startseite und die Lernstände bleiben getrennt.
 const home = self.registration.scope;
 const index = new URL('index.html', home).href;
 const cacheName = 'verben-' + home;
@@ -10,7 +10,7 @@ function refresh() {
     if (!response.ok || response.redirected) throw Error('Startseite fehlt');
     const body = await response.clone().text();
     const version = body.match(/name="caren-build" content="(\d+)\.(\d+)"/);
-    if (!version || +version[1]*1000 + +version[2] < 4001 ||
+    if (!version || +version[1]*1000 + +version[2] < 4002 ||
         !body.trimEnd().endsWith('</html>')) throw Error('Startseite unvollständig');
     const cache = await caches.open(cacheName);
     await cache.put(index, response);
